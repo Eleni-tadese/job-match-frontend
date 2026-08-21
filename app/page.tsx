@@ -1,69 +1,309 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  Application,
+  getApplications,
+  createApplication,
+  updateApplicationStatus,
+  editApplication,
+  deleteApplication,
+} from "@/lib/api";
+
+const STATUS_OPTIONS = ["applied", "interviewing", "stuck", "rejected", "offer"];
+
+const STATUS_STYLES: Record<string, string> = {
+  applied: "bg-[#eef0e4] text-[#4a4f3f]",
+  interviewing: "bg-[#fdf3e0] text-[#8a5a00]",
+  stuck: "bg-[#f2ede4] text-[#7a6a4a]",
+  rejected: "bg-[#faf0ed] text-[#b5533c]",
+  offer: "bg-[#eaf3f2] text-[#2f6f6b]",
+};
+
+export default function DashboardPage() {
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [showForm, setShowForm] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [company, setCompany] = useState("");
+  const [role, setRole] = useState("");
+  const [jobDescription, setJobDescription] = useState("");
+
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editNotes, setEditNotes] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  async function loadApplications() {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getApplications();
+      setApplications(data);
+    } catch (err) {
+      setError(
+        "Couldn't reach the backend. Is it running at http://127.0.0.1:8000?"
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadApplications();
+  }, []);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!company.trim() || !role.trim() || !jobDescription.trim()) return;
+
+    setSubmitting(true);
+    try {
+      await createApplication({
+        company: company.trim(),
+        role: role.trim(),
+        job_description: jobDescription.trim(),
+      });
+      setCompany("");
+      setRole("");
+      setJobDescription("");
+      setShowForm(false);
+      await loadApplications();
+    } catch (err) {
+      setError("Couldn't save the application. Try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleStatusChange(id: number, newStatus: string) {
+    try {
+      await updateApplicationStatus(id, newStatus);
+      setApplications((prev) =>
+        prev.map((app) =>
+          app.id === id ? { ...app, status: newStatus } : app
+        )
+      );
+    } catch (err) {
+      setError("Couldn't update status. Try again.");
+    }
+  }
+
+  function startEditing(app: Application) {
+    setEditingId(app.id);
+    setEditNotes(app.notes || "");
+  }
+
+  async function handleSaveNotes(id: number) {
+    setSavingEdit(true);
+    try {
+      const updated = await editApplication(id, { notes: editNotes });
+      setApplications((prev) =>
+        prev.map((app) => (app.id === id ? updated : app))
+      );
+      setEditingId(null);
+    } catch (err) {
+      setError("Couldn't save notes. Try again.");
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function handleDelete(id: number, company: string) {
+    if (!confirm(`Delete your ${company} application? This can't be undone.`))
+      return;
+    try {
+      await deleteApplication(id);
+      setApplications((prev) => prev.filter((app) => app.id !== id));
+    } catch (err) {
+      setError("Couldn't delete. Try again.");
+    }
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <main className="min-h-screen bg-[#FAFAF7] px-6 py-14">
+      <div className="mx-auto max-w-3xl">
+        <div className="mb-10 flex items-end justify-between border-b border-[#e4e2db] pb-6">
+          <div>
+            <p className="font-mono text-xs uppercase tracking-widest text-[#6b6f6b]">
+              Job Match Tracker
+            </p>
+            <h1 className="font-display mt-1 text-3xl font-semibold text-[#1B1D1B]">
+              Applications
+            </h1>
+          </div>
+          <div className="flex gap-2">
+            <Link
+              href="/profile"
+              className="rounded-md border border-[#e4e2db] px-4 py-2 font-mono text-xs uppercase tracking-wide text-[#1B1D1B] hover:bg-white transition"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              Profile
+            </Link>
+            <Link
+              href="/match"
+              className="rounded-md border border-[#1B1D1B] px-4 py-2 font-mono text-xs uppercase tracking-wide text-[#1B1D1B] hover:bg-[#1B1D1B] hover:text-white transition"
             >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+              Match Resume
+            </Link>
+            <button
+              onClick={() => setShowForm((s) => !s)}
+              className="rounded-md bg-[#B8860B] px-4 py-2 font-mono text-xs uppercase tracking-wide text-white hover:bg-[#96700a] transition"
+            >
+              {showForm ? "Cancel" : "+ Add"}
+            </button>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        {error && (
+          <div className="mb-6 rounded-md border border-[#B5533C]/30 bg-[#faf0ed] px-4 py-3 text-sm text-[#B5533C]">
+            {error}
+          </div>
+        )}
+
+        {showForm && (
+          <form
+            onSubmit={handleSubmit}
+            className="mb-10 rounded-lg border border-[#e4e2db] bg-white p-6"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block font-mono text-xs uppercase tracking-wide text-[#6b6f6b]">
+                  Company
+                </label>
+                <input
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                  className="w-full rounded-md border border-[#e4e2db] px-3 py-2 text-sm focus:border-[#B8860B] focus:outline-none"
+                  placeholder="Google"
+                  required
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-mono text-xs uppercase tracking-wide text-[#6b6f6b]">
+                  Role
+                </label>
+                <input
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  className="w-full rounded-md border border-[#e4e2db] px-3 py-2 text-sm focus:border-[#B8860B] focus:outline-none"
+                  placeholder="Backend Engineer"
+                  required
+                />
+              </div>
+            </div>
+            <div className="mt-4">
+              <label className="mb-1 block font-mono text-xs uppercase tracking-wide text-[#6b6f6b]">
+                Job description
+              </label>
+              <textarea
+                value={jobDescription}
+                onChange={(e) => setJobDescription(e.target.value)}
+                rows={4}
+                className="w-full rounded-md border border-[#e4e2db] px-3 py-2 text-sm focus:border-[#B8860B] focus:outline-none"
+                placeholder="Paste the posting text here..."
+                required
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="mt-4 rounded-md bg-[#1B1D1B] px-4 py-2 font-mono text-xs uppercase tracking-wide text-white hover:bg-black disabled:opacity-50 transition"
+            >
+              {submitting ? "Saving..." : "Save"}
+            </button>
+          </form>
+        )}
+
+        {loading ? (
+          <p className="font-mono text-sm text-[#6b6f6b]">Loading...</p>
+        ) : applications.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-[#e4e2db] px-6 py-16 text-center">
+            <p className="font-mono text-sm text-[#6b6f6b]">
+              Nothing tracked yet. Add your first application.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-[#e4e2db] border-t border-[#e4e2db]">
+            {applications.map((app) => (
+              <div key={app.id} className="py-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-display font-semibold text-[#1B1D1B]">
+                      {app.company}
+                    </p>
+                    <p className="text-sm text-[#6b6f6b]">{app.role}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={app.status}
+                      onChange={(e) =>
+                        handleStatusChange(app.id, e.target.value)
+                      }
+                      className={`rounded-md border-0 px-3 py-1.5 font-mono text-xs uppercase tracking-wide ${
+                        STATUS_STYLES[app.status] || "bg-[#eee] text-[#333]"
+                      }`}
+                    >
+                      {STATUS_OPTIONS.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      onClick={() =>
+                        editingId === app.id
+                          ? setEditingId(null)
+                          : startEditing(app)
+                      }
+                      className="font-mono text-xs text-[#6b6f6b] hover:text-[#1B1D1B]"
+                      title="Notes"
+                    >
+                      {editingId === app.id ? "close" : "notes"}
+                    </button>
+                    <button
+                      onClick={() => handleDelete(app.id, app.company)}
+                      className="font-mono text-xs text-[#B5533C] hover:text-[#8a3d2b]"
+                      title="Delete"
+                    >
+                      delete
+                    </button>
+                  </div>
+                </div>
+
+                {editingId === app.id && (
+                  <div className="mt-3 rounded-md border border-[#e4e2db] bg-white p-4">
+                    <label className="mb-1 block font-mono text-xs uppercase tracking-wide text-[#6b6f6b]">
+                      Notes
+                    </label>
+                    <textarea
+                      value={editNotes}
+                      onChange={(e) => setEditNotes(e.target.value)}
+                      rows={3}
+                      className="w-full rounded-md border border-[#e4e2db] px-3 py-2 text-sm focus:border-[#B8860B] focus:outline-none"
+                      placeholder="Recruiter said 2 weeks, interview scheduled..."
+                    />
+                    <button
+                      onClick={() => handleSaveNotes(app.id)}
+                      disabled={savingEdit}
+                      className="mt-2 rounded-md bg-[#1B1D1B] px-3 py-1.5 font-mono text-xs uppercase tracking-wide text-white hover:bg-black disabled:opacity-50 transition"
+                    >
+                      {savingEdit ? "Saving..." : "Save notes"}
+                    </button>
+                  </div>
+                )}
+
+                {app.notes && editingId !== app.id && (
+                  <p className="mt-1.5 text-xs text-[#6b6f6b] italic">
+                    {app.notes}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </main>
   );
 }
