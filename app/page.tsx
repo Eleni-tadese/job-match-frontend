@@ -142,6 +142,12 @@ export default function DashboardPage() {
               Profile
             </Link>
             <Link
+              href="/discover"
+              className="rounded-md border border-[#e4e2db] px-4 py-2 font-mono text-xs uppercase tracking-wide text-[#1B1D1B] hover:bg-white transition"
+            >
+              Discover
+            </Link>
+            <Link
               href="/match"
               className="rounded-md border border-[#1B1D1B] px-4 py-2 font-mono text-xs uppercase tracking-wide text-[#1B1D1B] hover:bg-[#1B1D1B] hover:text-white transition"
             >

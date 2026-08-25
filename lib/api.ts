@@ -135,3 +135,34 @@ export async function batchMatchResume(
   if (!res.ok) throw new Error("Failed to batch match");
   return res.json();
 }
+
+// ---- Discovery ----
+
+export type DiscoveredJob = {
+  id: number;
+  title: string;
+  company_name: string;
+  category: string;
+  url: string;
+  description: string;
+  match_score: number;
+  matched_keywords: string[];
+  missing_keywords: string[];
+};
+
+export async function discoverJobs(params: {
+  search?: string;
+  category?: string;
+  limit?: number;
+} = {}): Promise<DiscoveredJob[]> {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.category) qs.set("category", params.category);
+  if (params.limit) qs.set("limit", String(params.limit));
+
+  const res = await fetch(`${API_URL}/discover-jobs?${qs.toString()}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Failed to discover jobs");
+  return res.json();
+}
