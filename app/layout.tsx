@@ -25,6 +25,8 @@ export const metadata: Metadata = {
   description: "Track applications and see where you're the strongest fit.",
 };
 
+import { AuthProvider } from "@/lib/auth";
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
@@ -33,7 +35,7 @@ export default function RootLayout({
       <body
         className={`${spaceGrotesk.variable} ${inter.variable} ${plexMono.variable} antialiased bg-[#FAFAF7] text-[#1B1D1B]`}
       >
-        {children}
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );
